@@ -1,8 +1,8 @@
-import { ActionIcon, Alert, Anchor, Avatar, Divider, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Anchor, Divider, Title, Tooltip } from '@mantine/core';
 import { RMEnvBadge, RMWindowHeader } from '@railmapgen/mantine-components';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import clsx from 'clsx';
-import { ComponentProps, ReactNode, useEffect } from 'react';
+import { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     MdOutlineApps,
@@ -16,11 +16,8 @@ import {
 } from 'react-icons/md';
 import { useSearchParams } from 'react-router-dom';
 import { useRootDispatch, useRootSelector } from '../../redux';
-import { fetchSaveList } from '../../redux/account/account-slice';
 import { isShowDevtools, MenuView, setMenuView } from '../../redux/app/app-slice';
 import useOpenTempApp from '../hook/use-open-temp-app';
-import ResolveConflictModal from '../modal/resolve-conflict-modal';
-import AccountView from './account-view/account-view';
 import LanguageView from './language-view';
 import AppsSection from './main-view/apps-section';
 import LinksSection from './main-view/links-section';
@@ -40,7 +37,6 @@ export default function NavMenu() {
     const { t } = useTranslation();
 
     const { isShowMenu, menuView, lastShowDevtools } = useRootSelector(state => state.app);
-    const { isLoggedIn, name } = useRootSelector(state => state.account);
     const dispatch = useRootDispatch();
 
     const openTempApp = useOpenTempApp();
@@ -50,11 +46,6 @@ export default function NavMenu() {
         '?' +
         searchParams.toString();
 
-    useEffect(() => {
-        if (!isLoggedIn) return;
-        dispatch(fetchSaveList());
-    }, [isLoggedIn]);
-
     const asideButtons: AsideButton[] = [
         { key: 'apps', label: t('Apps'), Icon: <MdOutlineApps size={22} /> },
         { key: 'links', label: t('Useful links'), Icon: <MdOutlineLink size={22} /> },
@@ -63,20 +54,6 @@ export default function NavMenu() {
             label: t('Devtools'),
             Icon: <MdOutlineBuild size={22} />,
             ActionIconProps: { style: { display: isShowDevtools(lastShowDevtools) ? 'inline-flex' : 'none' } },
-        },
-        {
-            key: 'account',
-            label: t('Account'),
-            Icon: (
-                <Avatar
-                    variant="light"
-                    name={isLoggedIn ? name : undefined}
-                    // src="https://github.com/thekingofcity.png?size=100"
-                    size="sm"
-                    color="initials"
-                />
-            ),
-            ActionIconProps: { mt: 'auto' },
         },
         {
             key: 'contributors',
@@ -147,13 +124,9 @@ export default function NavMenu() {
                                 <SupportSection />
                                 <FontsSection />
                             </>
-                        ) : menuView === 'account' ? (
-                            <AccountView />
                         ) : (
                             <></>
                         )}
-
-                        <ResolveConflictModal />
                     </div>
                 </div>
             </div>

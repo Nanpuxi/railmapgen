@@ -7,17 +7,14 @@ import i18n from './i18n/config';
 import './index.css';
 import './inject-seo';
 import store from './redux';
-import { fetchSubscription, syncAfterLogin } from './redux/account/account-slice';
 import { addRemoteFont, closeApp, isShowDevtools, openApp, updateTabMetadata } from './redux/app/app-slice';
 import initStore from './redux/init';
-import { checkTokenAndRefresh } from './util/api';
 import { getAllowedAssetTypes, getAvailableAsset } from './util/asset-enablements';
 import { Events, FRAME_ID_PREFIX } from './util/constants';
 import { registerOnRMPSaveChange } from './util/local-storage-save';
 import { RMErrorBoundary, RMMantineProvider } from '@railmapgen/mantine-components';
 import { LoadingOverlay } from '@mantine/core';
 import { addRemoteNotification } from './redux/notification/notification-slice';
-import { registerSubscriptionRedemption } from './util/subscription-redemption';
 
 let root: Root;
 const AppRoot = lazy(() => import('./components/app-root'));
@@ -42,16 +39,6 @@ const renderApp = () => {
 
 rmgRuntime.ready().then(async () => {
     initStore(store);
-
-    // If the user is logged in previously, check and refresh the token if needed,
-    // then fetch and sync the save (resolve conflicts might be needed), and update subscription.
-    // Otherwise this is a no-op.
-    // Note: If the user is offline, the token refresh will fail and the user will be logged out.
-    await checkTokenAndRefresh(store, true);
-    await store.dispatch(syncAfterLogin());
-    store.dispatch(fetchSubscription());
-
-    registerSubscriptionRedemption(store);
     renderApp();
 
     // FIXME: Broadcast current theme to chakra UI apps. Do not remove until all apps are migrated.

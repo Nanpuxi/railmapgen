@@ -1,11 +1,9 @@
 import rmgRuntime, { logger } from '@railmapgen/rmg-runtime';
 import { clearAllListeners } from '@reduxjs/toolkit';
-import { checkTokenAndRefresh } from '../util/api';
 import { assetEnablement, getAllowedAssetTypes, getAvailableAsset } from '../util/asset-enablements';
 import { LocalStorageKey, QUERY_STRINGS, WorkspaceTab } from '../util/constants';
 import { checkInstance } from '../util/instance-checker';
 import { isSafari } from '../util/utils';
-import { login, LoginInfo } from './account/account-slice';
 import {
     isShowDevtools,
     neverShowFontAdvice,
@@ -16,22 +14,6 @@ import {
     showDevtools,
 } from './app/app-slice';
 import { RootStore, startRootListening } from './index';
-import { RMPSaveState, setBaseSync } from './rmp-save/rmp-save-slice';
-
-type PersistedRMPSaveState = Pick<RMPSaveState, 'baseUserId' | 'baseSaveId' | 'baseHash'>;
-
-const normalizePersistedRMPSaveState = (raw: unknown): PersistedRMPSaveState => {
-    if (!raw || typeof raw !== 'object') {
-        return {};
-    }
-
-    const { baseUserId, baseSaveId, baseHash } = raw as Record<string, unknown>;
-    if (typeof baseUserId === 'number' && typeof baseSaveId === 'number' && typeof baseHash === 'string' && baseHash) {
-        return { baseUserId, baseSaveId, baseHash };
-    }
-
-    return {};
-};
 
 export const initShowDevtools = (store: RootStore) => {
     const lastShowDevTools = Number(rmgRuntime.storage.get(LocalStorageKey.LAST_SHOW_DEVTOOLS));
@@ -102,57 +84,10 @@ export const openSearchedApp = (store: RootStore) => {
     }
 };
 
-export const initAccountStore = (store: RootStore) => {
-    const accountString = rmgRuntime.storage.get(LocalStorageKey.ACCOUNT);
-
-    if (accountString) {
-        const accountData = JSON.parse(accountString) as LoginInfo;
-        logger.debug(`Get account data from local storage: ${JSON.stringify(accountData)}`);
-        store.dispatch(login(accountData));
-    }
-
-    // TODO: only run when the token expires
-    const intervalMS = 60000;
-    // check token every minute
-    // first check will be done in src\index.tsx in sync
-    setInterval(() => checkTokenAndRefresh(store), intervalMS);
-};
-
-export const initRMPSaveStore = (store: RootStore) => {
-    const rmpSaveString = rmgRuntime.storage.get(LocalStorageKey.RMP_SAVE);
-
-    if (rmpSaveString) {
-        try {
-            const rmpSaveData = normalizePersistedRMPSaveState(JSON.parse(rmpSaveString));
-            logger.debug(`Get RMP save data from local storage: ${JSON.stringify(rmpSaveData)}`);
-
-            if (rmpSaveData.baseUserId && rmpSaveData.baseSaveId && rmpSaveData.baseHash) {
-                store.dispatch(
-                    setBaseSync({
-                        userId: rmpSaveData.baseUserId,
-                        saveId: rmpSaveData.baseSaveId,
-                        hash: rmpSaveData.baseHash,
-                    })
-                );
-            }
-
-            // Rewrite legacy or mixed-format data so only the active sync fields remain.
-            rmgRuntime.storage.set(LocalStorageKey.RMP_SAVE, JSON.stringify(rmpSaveData));
-        } catch (e) {
-            logger.warn('Invalid RMP save data from local storage. Resetting persisted sync metadata.', e);
-            rmgRuntime.storage.set(LocalStorageKey.RMP_SAVE, JSON.stringify({}));
-        }
-    } else {
-        logger.warn('No RMP save data from local storage. Base sync metadata will be rebuilt on demand.');
-    }
-};
-
 export default function initStore(store: RootStore) {
     initShowDevtools(store);
     initOpenedTabs(store);
     initActiveTab(store);
-    initAccountStore(store);
-    initRMPSaveStore(store);
 
     if (isSafari() || rmgRuntime.storage.get(LocalStorageKey.SHOW_FONT_ADVICE) === 'never') {
         store.dispatch(neverShowFontAdvice());
@@ -186,39 +121,6 @@ export default function initStore(store: RootStore) {
         effect: (_action, listenerApi) => {
             const activeApp = listenerApi.getState().app.activeTab;
             if (activeApp !== undefined) rmgRuntime.storage.set(LocalStorageKey.ACTIVE_TAB, activeApp);
-        },
-    });
-
-    startRootListening({
-        predicate: (_action, currentState, previousState) => {
-            return JSON.stringify(currentState.account) !== JSON.stringify(previousState.account);
-        },
-        effect: (_action, listenerApi) => {
-            const { isLoggedIn, id, name, email, token, expires, refreshToken, refreshExpires } =
-                listenerApi.getState().account;
-            if (isLoggedIn) {
-                rmgRuntime.storage.set(
-                    LocalStorageKey.ACCOUNT,
-                    JSON.stringify({ id, name, email, token, expires, refreshToken, refreshExpires })
-                );
-            } else {
-                logger.debug(`Remove account from local storage due to logout.`);
-                rmgRuntime.storage.remove(LocalStorageKey.ACCOUNT);
-            }
-        },
-    });
-
-    startRootListening({
-        predicate: (_action, currentState, previousState) => {
-            return (
-                currentState.rmpSave.baseUserId !== previousState.rmpSave.baseUserId ||
-                currentState.rmpSave.baseSaveId !== previousState.rmpSave.baseSaveId ||
-                currentState.rmpSave.baseHash !== previousState.rmpSave.baseHash
-            );
-        },
-        effect: (_action, listenerApi) => {
-            const { baseUserId, baseSaveId, baseHash } = listenerApi.getState().rmpSave;
-            rmgRuntime.storage.set(LocalStorageKey.RMP_SAVE, JSON.stringify({ baseUserId, baseSaveId, baseHash }));
         },
     });
 

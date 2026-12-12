@@ -1,8 +1,6 @@
 import { logger } from '@railmapgen/rmg-runtime';
-import { syncAfterLogin } from '../redux/account/account-slice';
 import { createStore } from '../redux/index';
-import { apiFetch } from './api';
-import { API_ENDPOINT, SAVE_KEY } from './constants';
+import { SAVE_KEY } from './constants';
 import { createHash } from './utils';
 
 export const getRMPSave = async (key: SAVE_KEY) => {
@@ -59,29 +57,10 @@ export const registerOnRMPSaveChange = (store: ReturnType<typeof createStore>) =
         updateSaveTimeout = window.setTimeout(async () => {
             updateSaveTimeout = undefined;
 
-            const { isLoggedIn, token } = store.getState().account;
-            if (!isLoggedIn || !token) return;
-
-            logger.info(`Sync save after timeout on key: ${key}`);
-            store.dispatch(syncAfterLogin());
+            logger.info(`Save changed locally on key: ${key}`);
         }, SAVE_UPDATE_TIMEOUT_MS);
     };
 
     channel.addEventListener('message', eventHandler);
 };
 
-export const updateSave = async (saveId: number, token: string, key: SAVE_KEY, baseHash?: string) => {
-    const save = await getRMPSave(key);
-    if (!save) return undefined;
-    const { data, hash } = save;
-    const response = await apiFetch(
-        API_ENDPOINT.SAVES + '/' + saveId,
-        {
-            method: 'PATCH',
-            body: JSON.stringify({ data, hash, baseHash }),
-        },
-        token
-    );
-    if (response.status === 401) return undefined;
-    return response;
-};
