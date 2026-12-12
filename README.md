@@ -1,5 +1,7 @@
 # Rail Map Toolkit
 
+This project produces a static frontend. The `dist/` directory can be deployed directly to a static host.
+
 [Official Website](https://railmapgen.org) ![Website](https://img.shields.io/website?url=https%3A%2F%2Frailmapgen.org)
 | [GitHub Pages](https://railmapgen.github.io) ![Website](https://img.shields.io/website?url=https%3A%2F%2Frailmapgen.github.io)
 
